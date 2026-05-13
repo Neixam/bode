@@ -1,10 +1,18 @@
 export type LoopUpdate = (deltaSeconds: number, elapsedSeconds: number) => void;
 
+/**
+ * Drives a frame-based update loop using requestAnimationFrame.
+ */
 export class GameLoop {
   private previousTime = 0;
   private elapsed = 0;
   private rafId: number | null = null;
 
+  /**
+   * Starts the render loop and invokes the provided callback every frame.
+   *
+   * @param onUpdate Callback receiving frame delta and total elapsed time in seconds.
+   */
   start(onUpdate: LoopUpdate): void {
     if (this.rafId !== null) {
       return;
@@ -26,6 +34,9 @@ export class GameLoop {
     this.rafId = requestAnimationFrame(frame);
   }
 
+  /**
+   * Stops the active render loop if one is running.
+   */
   stop(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);

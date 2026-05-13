@@ -1,19 +1,32 @@
 import * as THREE from 'three';
 import { GameLoop } from './GameLoop';
 import { Input } from './Input';
+import { loadTileMap, TILE_ENEMY, TILE_OBSTACLE, type TileMapData } from './MapData';
+import { findPathAStar, type GridPoint } from './Pathfinding';
+import {
+  createRectTileCollider,
+  type CollisionMask,
+  type RectTileCollider,
+  type RectHitbox,
+} from './Collision';
+import type { IPathController } from './Controller';
+import { PlayerController } from './PlayerController';
 
-interface GridPoint {
-  x: number;
-  y: number;
-}
+const DEFAULT_PLAYER_COLLISION_MASK: CollisionMask = {
+  obstacles: true,
+  enemies: true,
+};
 
-interface TileMapData {
-  width: number;
-  height: number;
-  tileSize: number;
-  tiles: number[];
-}
+const DEFAULT_PLAYER_HITBOX: RectHitbox = {
+  halfX: 0.40,
+  halfZ: 0.40,
+};
 
+const DEFAULT_PLAYER_SPEED = 8;
+
+/**
+ * Runtime debug values published by the engine.
+ */
 export interface EngineDebugState {
   fps: number;
   playerX: number;
@@ -23,12 +36,27 @@ export interface EngineDebugState {
   pathLength: number;
 }
 
+/**
+ * Configuration options required to boot the isometric engine.
+ */
 export interface IsoEngineOptions {
   mount: HTMLElement;
   onDebug?: (state: EngineDebugState) => void;
   mapUrl?: string;
+  movement?: {
+    speed?: number;
+    hitbox?: RectHitbox;
+    collisionMask?: Partial<CollisionMask>;
+  };
+  controls?: {
+    keyboardMove?: boolean;
+    clickToMove?: boolean;
+  };
 }
 
+/**
+ * Minimal isometric world renderer with keyboard movement and click-to-move pathfinding.
+ */
 export class IsoEngine {
   private readonly mount: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
@@ -44,22 +72,56 @@ export class IsoEngine {
   private readonly cameraOffset = new THREE.Vector3(0, 6, 12);
   private readonly cameraLookTarget = new THREE.Vector3();
   private readonly cameraDesiredPosition = new THREE.Vector3();
-
-  private path: GridPoint[] = [];
+  private readonly playerSpeed: number;
+  private readonly playerCollider: RectTileCollider;
+  private readonly playerController: IPathController;
+  private readonly keyboardMoveEnabled: boolean;
+  private readonly clickToMoveEnabled: boolean;
 
   private fpsFrameCount = 0;
   private fpsTimeAccumulator = 0;
   private fps = 0;
 
+  /**
+   * Creates and initializes an engine instance from options.
+   *
+   * @param options Engine mount point, map URL, and optional debug callback.
+   */
   static async create(options: IsoEngineOptions): Promise<IsoEngine> {
-    const map = await IsoEngine.loadMap(options.mapUrl ?? '/maps/main-map.json');
+    const map = await loadTileMap(options.mapUrl ?? '/maps/main-map.json');
     return new IsoEngine(options, map);
   }
 
+  /**
+   * Builds renderer state, scene content, and starts the main loop.
+   */
   private constructor(options: IsoEngineOptions, map: TileMapData) {
     this.mount = options.mount;
     this.onDebug = options.onDebug;
     this.map = map;
+
+    this.playerSpeed = options.movement?.speed ?? DEFAULT_PLAYER_SPEED;
+    this.keyboardMoveEnabled = options.controls?.keyboardMove ?? true;
+    this.clickToMoveEnabled = options.controls?.clickToMove ?? true;
+
+    const playerHitbox: RectHitbox = {
+      halfX: options.movement?.hitbox?.halfX ?? DEFAULT_PLAYER_HITBOX.halfX,
+      halfZ: options.movement?.hitbox?.halfZ ?? DEFAULT_PLAYER_HITBOX.halfZ,
+    };
+
+    const playerCollisionMask: CollisionMask = {
+      obstacles: options.movement?.collisionMask?.obstacles ?? DEFAULT_PLAYER_COLLISION_MASK.obstacles,
+      enemies: options.movement?.collisionMask?.enemies ?? DEFAULT_PLAYER_COLLISION_MASK.enemies,
+    };
+
+    this.playerCollider = createRectTileCollider({
+      map: this.map,
+      tileToWorld: (x, y) => this.tileToWorld(x, y),
+      worldToTile: (x, z) => this.worldToTile(x, z),
+      getTileValue: (x, y) => this.getTileValue(x, y),
+      hitbox: playerHitbox,
+      mask: playerCollisionMask,
+    });
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -93,6 +155,15 @@ export class IsoEngine {
     this.player.position.set(start.x, 0.6, start.z);
     this.scene.add(this.player);
 
+    this.playerController = new PlayerController({
+      player: this.player,
+      input: this.input,
+      collider: this.playerCollider,
+      speed: this.playerSpeed,
+      keyboardMoveEnabled: this.keyboardMoveEnabled,
+      tileToWorld: (x, y) => this.tileToWorld(x, y),
+    });
+
     this.handleResize();
 
     window.addEventListener('resize', this.handleResize);
@@ -105,6 +176,9 @@ export class IsoEngine {
     });
   }
 
+  /**
+   * Releases event handlers and GPU resources associated with the engine instance.
+   */
   dispose(): void {
     this.loop.stop();
     window.removeEventListener('resize', this.handleResize);
@@ -118,59 +192,14 @@ export class IsoEngine {
     this.mount.removeChild(this.renderer.domElement);
   }
 
+  /**
+   * Advances gameplay state and applies input-driven or path-driven player movement.
+   *
+   * @param delta Time elapsed since previous frame in seconds.
+   * @param elapsed Total running time in seconds.
+   */
   private update(delta: number, elapsed: number): void {
-    const moveAxis = new THREE.Vector2();
-
-    if (this.input.isDown('w') || this.input.isDown('arrowup')) {
-      moveAxis.y += 1;
-    }
-    if (this.input.isDown('s') || this.input.isDown('arrowdown')) {
-      moveAxis.y -= 1;
-    }
-    if (this.input.isDown('a') || this.input.isDown('arrowleft')) {
-      moveAxis.x -= 1;
-    }
-    if (this.input.isDown('d') || this.input.isDown('arrowright')) {
-      moveAxis.x += 1;
-    }
-
-    if (moveAxis.lengthSq() > 0) {
-      this.path = [];
-    }
-
-    if (moveAxis.lengthSq() > 0) {
-      moveAxis.normalize();
-      const speed = 8;
-      const nextX = this.player.position.x + moveAxis.x * speed * delta;
-      const nextZ = this.player.position.z - moveAxis.y * speed * delta;
-
-      const targetTile = this.worldToTile(nextX, nextZ);
-      if (this.isWalkable(targetTile.x, targetTile.y)) {
-        this.player.position.x = nextX;
-        this.player.position.z = nextZ;
-      }
-    } else if (this.path.length > 0) {
-      const nextTile = this.path[0];
-      const destination = this.tileToWorld(nextTile.x, nextTile.y);
-      const toDestination = new THREE.Vector2(
-        destination.x - this.player.position.x,
-        destination.z - this.player.position.z
-      );
-
-      const distance = toDestination.length();
-      const speed = 8;
-      const step = speed * delta;
-
-      if (distance <= 0.06 || distance <= step) {
-        this.player.position.x = destination.x;
-        this.player.position.z = destination.z;
-        this.path.shift();
-      } else {
-        toDestination.normalize();
-        this.player.position.x += toDestination.x * step;
-        this.player.position.z += toDestination.y * step;
-      }
-    }
+    this.playerController.update(delta);
 
     this.player.rotation.y += delta;
     this.player.position.y = 0.6 + Math.sin(elapsed * 3) * 0.07;
@@ -178,6 +207,11 @@ export class IsoEngine {
     this.updateCameraFollow(delta);
   }
 
+  /**
+   * Smoothly follows the player by interpolating camera position and look target.
+   *
+   * @param delta Time elapsed since previous frame in seconds.
+   */
   private updateCameraFollow(delta: number): void {
     this.cameraDesiredPosition.set(
       this.player.position.x + this.cameraOffset.x,
@@ -194,6 +228,9 @@ export class IsoEngine {
     this.camera.lookAt(this.cameraLookTarget);
   }
 
+  /**
+   * Builds floor and obstacle meshes from map data.
+   */
   private buildMapMeshes(): void {
     const floorGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.95, 0.2, this.map.tileSize * 0.95);
     const floorMaterial = new THREE.MeshStandardMaterial({
@@ -209,6 +246,13 @@ export class IsoEngine {
       metalness: 0.05,
     });
 
+    const enemyGeometry = new THREE.CapsuleGeometry(this.map.tileSize * 0.22, this.map.tileSize * 0.6, 4, 8);
+    const enemyMaterial = new THREE.MeshStandardMaterial({
+      color: '#e63946',
+      roughness: 0.55,
+      metalness: 0.08,
+    });
+
     for (let y = 0; y < this.map.height; y += 1) {
       for (let x = 0; x < this.map.width; x += 1) {
         const world = this.tileToWorld(x, y);
@@ -217,104 +261,31 @@ export class IsoEngine {
         floorTile.position.set(world.x, -0.2, world.z);
         this.scene.add(floorTile);
 
-        if (!this.isWalkable(x, y)) {
+        const tileValue = this.getTileValue(x, y);
+
+        if (tileValue === TILE_OBSTACLE) {
           const obstacle = new THREE.Mesh(obstacleGeometry, obstacleMaterial);
           obstacle.position.set(world.x, 0.4, world.z);
           this.scene.add(obstacle);
+        } else if (tileValue === TILE_ENEMY) {
+          const enemy = new THREE.Mesh(enemyGeometry, enemyMaterial);
+          enemy.position.set(world.x, 0.55, world.z);
+          this.scene.add(enemy);
         }
       }
     }
   }
 
-  private static createFallbackMap(width: number, height: number, tileSize: number): TileMapData {
-    const tiles = Array.from({ length: width * height }, () => 0);
-
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const border = x === 0 || y === 0 || x === width - 1 || y === height - 1;
-        const column = x % 5 === 0 && y > 3 && y < height - 4;
-        const laneBlock = y === Math.floor(height * 0.5) && x > 5 && x < width - 6;
-
-        if (border || column || laneBlock) {
-          tiles[y * width + x] = 1;
-        }
-      }
-    }
-
-    const carveDoors = [
-      { x: 5, y: 6 },
-      { x: 5, y: 12 },
-      { x: 10, y: 9 },
-      { x: 10, y: 15 },
-      { x: 15, y: 6 },
-      { x: 15, y: 14 },
-      { x: 8, y: Math.floor(height * 0.5) },
-      { x: 14, y: Math.floor(height * 0.5) },
-    ];
-
-    for (const door of carveDoors) {
-      tiles[door.y * width + door.x] = 0;
-    }
-
-    return { width, height, tileSize, tiles };
+  /**
+   * Returns the tile type at map coordinates.
+   */
+  private getTileValue(x: number, y: number): number {
+    return this.map.tiles[y * this.map.width + x];
   }
 
-  private static async loadMap(url: string): Promise<TileMapData> {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const raw = (await response.json()) as Partial<TileMapData>;
-      return IsoEngine.validateMap(raw);
-    } catch (error) {
-      // Keep game booting even if external JSON is missing or malformed.
-      console.warn('Map loading failed, fallback map will be used.', error);
-      return IsoEngine.createFallbackMap(22, 22, 1);
-    }
-  }
-
-  private static validateMap(raw: Partial<TileMapData>): TileMapData {
-    const width = Number(raw.width);
-    const height = Number(raw.height);
-    const tileSize = Number(raw.tileSize);
-
-    if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
-      throw new Error('Invalid map size.');
-    }
-
-    if (!Number.isFinite(tileSize) || tileSize <= 0) {
-      throw new Error('Invalid tile size.');
-    }
-
-    if (!Array.isArray(raw.tiles)) {
-      throw new Error('Tiles must be an array.');
-    }
-
-    const expectedLength = width * height;
-    if (raw.tiles.length !== expectedLength) {
-      throw new Error(`Tiles length mismatch: expected ${expectedLength}, received ${raw.tiles.length}.`);
-    }
-
-    const tiles = raw.tiles.map((value) => (Number(value) === 1 ? 1 : 0));
-
-    return {
-      width,
-      height,
-      tileSize,
-      tiles,
-    };
-  }
-
-  private isWalkable(x: number, y: number): boolean {
-    if (x < 0 || y < 0 || x >= this.map.width || y >= this.map.height) {
-      return false;
-    }
-
-    return this.map.tiles[y * this.map.width + x] === 0;
-  }
-
+  /**
+   * Converts tile coordinates into centered world coordinates.
+   */
   private tileToWorld(x: number, y: number): { x: number; z: number } {
     const halfW = this.map.width * 0.5;
     const halfH = this.map.height * 0.5;
@@ -325,6 +296,9 @@ export class IsoEngine {
     };
   }
 
+  /**
+   * Converts world position into tile coordinates.
+   */
   private worldToTile(x: number, z: number): GridPoint {
     const halfW = this.map.width * 0.5;
     const halfH = this.map.height * 0.5;
@@ -335,7 +309,14 @@ export class IsoEngine {
     };
   }
 
+  /**
+   * Handles click-to-move by projecting pointer to the ground and computing a path.
+   */
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (!this.clickToMoveEnabled) {
+      return;
+    }
+
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -349,107 +330,21 @@ export class IsoEngine {
     }
 
     const to = this.worldToTile(intersection.x, intersection.z);
-    if (!this.isWalkable(to.x, to.y)) {
+    if (!this.playerCollider.isTileSafe(to.x, to.y)) {
       return;
     }
 
     const from = this.worldToTile(this.player.position.x, this.player.position.z);
-    const path = this.findPath(from, to);
+    const path = findPathAStar(from, to, (x, y) => this.playerCollider.isTileSafe(x, y));
 
     if (path.length > 1) {
-      this.path = path.slice(1);
+      this.playerController.setPath(path.slice(1));
     }
   };
 
-  private findPath(start: GridPoint, goal: GridPoint): GridPoint[] {
-    if (start.x === goal.x && start.y === goal.y) {
-      return [start];
-    }
-
-    const key = (p: GridPoint): string => `${p.x},${p.y}`;
-    const parseKey = (value: string): GridPoint => {
-      const [x, y] = value.split(',').map(Number);
-      return { x, y };
-    };
-
-    const heuristic = (a: GridPoint, b: GridPoint): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-
-    const open = new Set<string>();
-    const closed = new Set<string>();
-    const cameFrom = new Map<string, string>();
-    const gScore = new Map<string, number>();
-    const fScore = new Map<string, number>();
-
-    const startKey = key(start);
-    open.add(startKey);
-    gScore.set(startKey, 0);
-    fScore.set(startKey, heuristic(start, goal));
-
-    const dirs: GridPoint[] = [
-      { x: 1, y: 0 },
-      { x: -1, y: 0 },
-      { x: 0, y: 1 },
-      { x: 0, y: -1 },
-    ];
-
-    while (open.size > 0) {
-      let currentKey = '';
-      let currentF = Number.POSITIVE_INFINITY;
-
-      open.forEach((candidateKey) => {
-        const score = fScore.get(candidateKey) ?? Number.POSITIVE_INFINITY;
-        if (score < currentF) {
-          currentF = score;
-          currentKey = candidateKey;
-        }
-      });
-
-      if (!currentKey) {
-        break;
-      }
-
-      const current = parseKey(currentKey);
-
-      open.delete(currentKey);
-      closed.add(currentKey);
-
-      if (current.x === goal.x && current.y === goal.y) {
-        const path: GridPoint[] = [];
-        let trace = currentKey;
-
-        while (trace) {
-          path.push(parseKey(trace));
-          trace = cameFrom.get(trace) ?? '';
-        }
-
-        path.reverse();
-        return path;
-      }
-
-      for (const dir of dirs) {
-        const next: GridPoint = { x: current.x + dir.x, y: current.y + dir.y };
-        if (!this.isWalkable(next.x, next.y)) {
-          continue;
-        }
-
-        const nextKey = key(next);
-        if (closed.has(nextKey)) {
-          continue;
-        }
-
-        const tentativeG = (gScore.get(currentKey) ?? Number.POSITIVE_INFINITY) + 1;
-        if (tentativeG < (gScore.get(nextKey) ?? Number.POSITIVE_INFINITY)) {
-          cameFrom.set(nextKey, currentKey);
-          gScore.set(nextKey, tentativeG);
-          fScore.set(nextKey, tentativeG + heuristic(next, goal));
-          open.add(nextKey);
-        }
-      }
-    }
-
-    return [start];
-  }
-
+  /**
+   * Updates renderer and camera dimensions to match mount size.
+   */
   private readonly handleResize = (): void => {
     const width = this.mount.clientWidth || window.innerWidth;
     const height = this.mount.clientHeight || window.innerHeight;
@@ -459,6 +354,11 @@ export class IsoEngine {
     this.renderer.setSize(width, height, false);
   };
 
+  /**
+   * Publishes debug values at a throttled interval to avoid noisy updates.
+   *
+   * @param delta Time elapsed since previous frame in seconds.
+   */
   private publishDebug(delta: number): void {
     this.fpsFrameCount += 1;
     this.fpsTimeAccumulator += delta;
@@ -479,7 +379,7 @@ export class IsoEngine {
         playerZ: this.player.position.z,
         tileX: tile.x,
         tileY: tile.y,
-        pathLength: this.path.length,
+        pathLength: this.playerController.getPathLength(),
       });
     }
   }
