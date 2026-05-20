@@ -1,0 +1,13 @@
+{
+    "id": 1,
+    "name": "Leather Boots",
+    "description": "A basic pair of leather boots that provide minimal protection. They are lightweight and allow for greater mobility, making them suitable for early-game adventurers.",
+    "sprite": "equipment/feet/leather_boots.png",
+    "statistics": {
+        "health": 10,
+        "defense": 2
+    },
+    "requiredLevel": 1,
+    "type": "feet",
+    "rarity": "common"
+}

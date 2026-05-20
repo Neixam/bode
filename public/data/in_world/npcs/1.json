@@ -1,0 +1,9 @@
+{
+    "id": 1,
+    "name": "Goblin",
+    "sprite": "enemies/goblin.png",
+    "description": "A small, green creature that is quick and mischievous. Goblins are known for their cunning and agility, making them tricky opponents in battle.",
+    "floors": [1],
+    "dialogId": 1,
+    "battleId": 1
+}

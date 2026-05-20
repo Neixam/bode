@@ -1,0 +1,16 @@
+{
+    "id": "number",
+    "name": "string",
+    "description": "string",
+    "sprite": "string",
+    "statistics": {
+        "health": "number | undefined",
+        "attack": "number | undefined",
+        "defense": "number | undefined",
+        "speed": "number | undefined"
+    },
+    "effects": "string[] | undefined",
+    "requiredLevel": "number",
+    "type": "string",
+    "rarity": "string"
+}

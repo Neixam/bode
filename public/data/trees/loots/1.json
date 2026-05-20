@@ -1,0 +1,31 @@
+{
+    "id": 1,
+    "name": "Goblin Loot Tree",
+    "loots": [
+        {
+            "unlockLevel": 1,
+            "items": [
+                {
+                    "typeItem": "equipment/weapon",
+                    "itemId": 1,
+                    "quantity": 1
+                }
+            ]
+        },
+        {
+            "unlockLevel": 5,
+            "items": [
+                {
+                    "typeItem": "equipment/weapon",
+                    "itemId": 1,
+                    "quantity": 1
+                },
+                {
+                    "typeItem": "consumables",
+                    "itemId": 1,
+                    "quantity": 2
+                }
+            ]
+        }
+    ]
+}

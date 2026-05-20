@@ -1,0 +1,5 @@
+{
+    "id": "number",
+    "name": "string",
+    "equipment": "{unlockLevel: number, head: number | undefined, body: number | undefined, legs: number | undefined, feet: number | undefined, hands: number | undefined, weapon: number | undefined}[]"
+}

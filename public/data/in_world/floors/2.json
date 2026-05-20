@@ -1,0 +1,6 @@
+{
+    "id": 2,
+    "name": "water",
+    "sprite": "water.jpg",
+    "isWalkable": false
+}

@@ -1,0 +1,5 @@
+{
+    "id": "number",
+    "name": "string",
+    "loots": "{unlockLevel: number, items: {typeItem: string, itemId: number, quantity: number}[]}[]"
+}

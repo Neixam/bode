@@ -1,0 +1,9 @@
+{
+    "id": "number",
+    "name": "string",
+    "sprite": "string",
+    "description": "string",
+    "floors": "number[]",
+    "dialogId": "number | undefined",
+    "battleId": "number | undefined"
+}

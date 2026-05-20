@@ -7,7 +7,14 @@ export interface TileMapData {
 
 export const TILE_EMPTY = 0;
 export const TILE_OBSTACLE = 1;
-export const TILE_ENEMY = 2;
+export const TILE_NPC = 2;
+
+/**
+ * Determines the type of a tile based on its ID.
+ */
+export function tileType(tileId: number): number {
+  return tileId & 0b11; // Extract the last 2 bits to get the tile type
+}
 
 /**
  * Loads map JSON from the given URL and validates its shape.
@@ -90,14 +97,7 @@ function validateTileMap(raw: Partial<TileMapData>): TileMapData {
     throw new Error(`Tiles length mismatch: expected ${expectedLength}, received ${raw.tiles.length}.`);
   }
 
-  const tiles = raw.tiles.map((value) => {
-    const tileValue = Number(value);
-    if (tileValue === TILE_OBSTACLE || tileValue === TILE_ENEMY) {
-      return tileValue;
-    }
-
-    return TILE_EMPTY;
-  });
+  const tiles = raw.tiles;
 
   return {
     width,

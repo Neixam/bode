@@ -1,9 +1,10 @@
-import { TILE_ENEMY, TILE_OBSTACLE, type TileMapData } from './MapData';
+import { TILE_NPC, TILE_OBSTACLE, TILE_EMPTY, tileType, type TileMapData } from './MapData';
 import type { GridPoint } from './Pathfinding';
+import { InWorldServices } from './service/data_service/in_world';
 
 export interface CollisionMask {
   obstacles: boolean;
-  enemies: boolean;
+  npcs: boolean;
 }
 
 export interface RectHitbox {
@@ -31,17 +32,30 @@ export interface RectTileCollider {
 /**
  * Builds a rectangular hitbox collider over tile-based maps.
  */
-export function createRectTileCollider(options: ColliderOptions): RectTileCollider {
+export function createRectTileCollider(
+  options: ColliderOptions,
+  services: InWorldServices
+): RectTileCollider {
   const isInsideMap = (x: number, y: number): boolean =>
     x >= 0 && y >= 0 && x < options.map.width && y < options.map.height;
 
   const isTileValueBlocking = (tileValue: number): boolean => {
-    if (tileValue === TILE_OBSTACLE) {
+    const type = tileType(tileValue);
+    switch (type) {
+      case TILE_OBSTACLE:
+        return services.obstacles.isBlocking(tileValue >> 2);
+      case TILE_NPC:
+        return services.npcs.findByIdCache(tileValue >> 2) !== undefined;
+      case TILE_EMPTY:
+        return services.floors.isWalkable(tileValue >> 2) === false;
+    }
+
+    if (type === TILE_OBSTACLE) {
       return options.mask.obstacles;
     }
 
-    if (tileValue === TILE_ENEMY) {
-      return options.mask.enemies;
+    if (type === TILE_NPC) {
+      return options.mask.npcs;
     }
 
     return false;

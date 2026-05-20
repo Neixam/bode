@@ -1,0 +1,8 @@
+{
+    "id": 2,
+    "name": "NonBlockingRock",
+    "description": "A large, immovable rock that does not block the path. It cannot be destroyed or moved, allowing players to pass through it.",
+    "sprite": "rock.jpg",
+    "floors": [1],
+    "isBlocking": false
+}

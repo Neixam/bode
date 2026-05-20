@@ -1,0 +1,12 @@
+{
+    "id": 2,
+    "name": "Shadow Strike",
+    "description": "A swift and deadly attack that harnesses the power of shadows, dealing significant damage. This skill allows the user to strike from the darkness, increasing the chances of a critical hit.",
+    "sprite": "skills/shadow_strike.png",
+    "element": "dark",
+    "type": "physical",
+    "damageRange": { "min": 18, "max": 20 },
+    "criticalChance": 0.1,
+    "criticalMultiplier": 1.5,
+    "cooldown": 4
+}

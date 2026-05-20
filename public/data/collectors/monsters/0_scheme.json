@@ -1,0 +1,19 @@
+{
+    "id": "number",
+    "name": "string",
+    "description": "string",
+    "sprite": "string",
+    "baseStatistics": {
+        "health": "number",
+        "attack": "number",
+        "defense": "number",
+        "speed": "number"
+    },
+    "baseExperience": "number",
+    "lootsTree": "number",
+    "baseCash": "number",
+    "equipmentTree": "number",
+    "morphology": "string",
+    "abilities": "number[]",
+    "skillsTree": "number"
+}

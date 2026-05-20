@@ -1,0 +1,13 @@
+{
+    "id": 1,
+    "name": "Leather Jeans",
+    "description": "A pair of sturdy leather jeans that provide basic protection. They are comfortable and flexible, allowing for ease of movement while offering some defense against attacks.",
+    "sprite": "equipment/legs/leather_jeans.png",
+    "statistics": {
+        "health": 15,
+        "defense": 5
+    },
+    "requiredLevel": 1,
+    "type": "legs",
+    "rarity": "common"
+}

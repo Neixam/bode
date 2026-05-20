@@ -1,0 +1,12 @@
+{
+    "id": 1,
+    "name": "Speed Strike",
+    "description": "A quick and precise attack that strikes the enemy with great speed, dealing moderate damage. This skill allows the user to strike multiple times in rapid succession, increasing the chances of hitting the target.",
+    "sprite": "skills/speed_strike.png",
+    "element": "neutral",
+    "damageRange": { "min": 10, "max": 20 },
+    "type": "physical",
+    "criticalChance": 0.1,
+    "criticalMultiplier": 1.5,
+    "cooldown": 2
+}

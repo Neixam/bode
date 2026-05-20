@@ -1,0 +1,16 @@
+{
+    "id": 1,
+    "name": "Goblin Skill Tree",
+    "skills": [
+        {
+            "unlockLevel": 1,
+            "typeSkill": "physical",
+            "skillId": 1
+        },
+        {
+            "unlockLevel": 5,
+            "typeSkill": "physical",
+            "skillId": 2
+        }
+    ]
+}

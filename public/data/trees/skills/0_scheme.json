@@ -1,0 +1,5 @@
+{
+    "id": "number",
+    "name": "string",
+    "skills": "{unlockLevel: number, typeSkill: string, skillId: number}[]"
+}

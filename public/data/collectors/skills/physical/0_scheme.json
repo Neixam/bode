@@ -1,0 +1,12 @@
+{
+    "id": "number",
+    "name": "string",
+    "description": "string",
+    "sprite": "string",
+    "element": "string",
+    "damageRange": "{min: number, max: number}",
+    "type": "string",
+    "criticalChance": "number",
+    "criticalMultiplier": "number",
+    "cooldown": "number"
+}

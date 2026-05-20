@@ -1,0 +1,8 @@
+{
+    "id": 1,
+    "name": "Rock",
+    "description": "A large, immovable rock that blocks the path. It cannot be destroyed or moved, forcing players to find a way around it.",
+    "sprite": "rock.jpg",
+    "floors": [1],
+    "isBlocking": true
+}

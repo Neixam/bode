@@ -1,0 +1,18 @@
+{
+    "id": 1,
+    "name": "Iron Dagger",
+    "description": "A sturdy iron dagger that provides basic attack capabilities. It is lightweight and easy to handle, making it suitable for quick strikes.",
+    "sprite": "equipment/weapons/iron_dagger.png",
+    "statistics": {
+        "attack": 10,
+        "speed": 7
+    },
+    "element": "neutral",
+    "damageType": "physical",
+    "damageRange": { "min": 5, "max": 15 },
+    "criticalChance": 0.1,
+    "criticalMultiplier": 1.5,
+    "requiredLevel": 1,
+    "type": "weapon",
+    "rarity": "common"
+}

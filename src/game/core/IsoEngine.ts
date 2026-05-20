@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GameLoop } from './GameLoop';
 import { Input } from './Input';
-import { loadTileMap, TILE_ENEMY, TILE_OBSTACLE, type TileMapData } from './MapData';
+import { loadTileMap, TILE_EMPTY, TILE_NPC, TILE_OBSTACLE, tileType, type TileMapData } from './MapData';
 import { findPathAStar, type GridPoint } from './Pathfinding';
 import {
   createRectTileCollider,
@@ -11,10 +11,14 @@ import {
 } from './Collision';
 import type { IPathController } from './Controller';
 import { PlayerController } from './PlayerController';
+import { NPCService } from './service/data_service/in_world/NPCService';
+import { ObstacleService } from './service/data_service/in_world/ObstacleService';
+import { NPC } from './data/in_world/NPC';
+import { FloorService } from './service/data_service/in_world/FloorService';
 
 const DEFAULT_PLAYER_COLLISION_MASK: CollisionMask = {
   obstacles: true,
-  enemies: true,
+  npcs: true,
 };
 
 const DEFAULT_PLAYER_HITBOX: RectHitbox = {
@@ -23,6 +27,21 @@ const DEFAULT_PLAYER_HITBOX: RectHitbox = {
 };
 
 const DEFAULT_PLAYER_SPEED = 8;
+const DEFAULT_NPC_INTERACT_KEY = 'e';
+
+interface NPCTile {
+  npcData: NPC;
+  x: number;
+  y: number;
+}
+
+export interface NPCInteractionEvent {
+  npcData: NPC;
+  npcTileX: number;
+  npcTileY: number;
+  playerTileX: number;
+  playerTileY: number;
+}
 
 /**
  * Runtime debug values published by the engine.
@@ -42,6 +61,7 @@ export interface EngineDebugState {
 export interface IsoEngineOptions {
   mount: HTMLElement;
   onDebug?: (state: EngineDebugState) => void;
+  onNPCInteract?: (event: NPCInteractionEvent) => void;
   mapUrl?: string;
   movement?: {
     speed?: number;
@@ -66,6 +86,7 @@ export class IsoEngine {
   private readonly input = new Input(window);
   private readonly loop = new GameLoop();
   private readonly onDebug?: (state: EngineDebugState) => void;
+  private readonly onNPCInteract?: (event: NPCInteractionEvent) => void;
   private readonly map: TileMapData;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
@@ -77,7 +98,15 @@ export class IsoEngine {
   private readonly playerController: IPathController;
   private readonly keyboardMoveEnabled: boolean;
   private readonly clickToMoveEnabled: boolean;
+  private readonly interactionKey: string;
+  private readonly playerHitbox: RectHitbox;
+  private readonly npcTiles: NPCTile[] = [];
+  private readonly npcDataService = new NPCService();
+  private readonly obstacleDataService = new ObstacleService();
+  private readonly floorDataService = new FloorService();
+  private readonly loader = new THREE.TextureLoader();
 
+  private wasInteractionKeyDown = false;
   private fpsFrameCount = 0;
   private fpsTimeAccumulator = 0;
   private fps = 0;
@@ -98,20 +127,23 @@ export class IsoEngine {
   private constructor(options: IsoEngineOptions, map: TileMapData) {
     this.mount = options.mount;
     this.onDebug = options.onDebug;
+    this.onNPCInteract = options.onNPCInteract;
     this.map = map;
 
     this.playerSpeed = options.movement?.speed ?? DEFAULT_PLAYER_SPEED;
     this.keyboardMoveEnabled = options.controls?.keyboardMove ?? true;
     this.clickToMoveEnabled = options.controls?.clickToMove ?? true;
+    this.interactionKey = DEFAULT_NPC_INTERACT_KEY;
 
     const playerHitbox: RectHitbox = {
       halfX: options.movement?.hitbox?.halfX ?? DEFAULT_PLAYER_HITBOX.halfX,
       halfZ: options.movement?.hitbox?.halfZ ?? DEFAULT_PLAYER_HITBOX.halfZ,
     };
+    this.playerHitbox = playerHitbox;
 
     const playerCollisionMask: CollisionMask = {
       obstacles: options.movement?.collisionMask?.obstacles ?? DEFAULT_PLAYER_COLLISION_MASK.obstacles,
-      enemies: options.movement?.collisionMask?.enemies ?? DEFAULT_PLAYER_COLLISION_MASK.enemies,
+      npcs: options.movement?.collisionMask?.npcs ?? DEFAULT_PLAYER_COLLISION_MASK.npcs,
     };
 
     this.playerCollider = createRectTileCollider({
@@ -121,6 +153,10 @@ export class IsoEngine {
       getTileValue: (x, y) => this.getTileValue(x, y),
       hitbox: playerHitbox,
       mask: playerCollisionMask,
+    }, {
+      obstacles: this.obstacleDataService,
+      npcs: this.npcDataService,
+      floors: this.floorDataService,
     });
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -200,6 +236,7 @@ export class IsoEngine {
    */
   private update(delta: number, elapsed: number): void {
     this.playerController.update(delta);
+    this.handleNPCInteraction();
 
     this.player.rotation.y += delta;
     this.player.position.y = 0.6 + Math.sin(elapsed * 3) * 0.07;
@@ -227,53 +264,163 @@ export class IsoEngine {
     this.cameraLookTarget.set(this.player.position.x, this.player.position.y * 0.5, this.player.position.z);
     this.camera.lookAt(this.cameraLookTarget);
   }
+  
+  private readonly cache: Map<string, THREE.Texture> = new Map();
+
+  private loadColorTexture(path: string): THREE.Texture {
+    if (this.cache.has(path)) {
+      return this.cache.get(path)!;
+    }
+    const texture = this.loader.load(path);
+    // texture.colorSpace = THREE.SRGBColorSpace;
+    this.cache.set(path, texture);
+    return texture;
+  }
+
+  /**
+   * Updates renderer size and camera aspect ratio to fit the mount element.
+   */
+  private setFloor(world: { x: number; z: number; }, floorId: number): void {
+    this.floorDataService.findById(floorId).then(floorData => {
+      const floorGeometry = new THREE.BoxGeometry(this.map.tileSize, 0.2, this.map.tileSize);
+      const floorImageUrl = `/sprites/floors/${floorData.sprite}`;
+      if (floorImageUrl) {
+        const texture = this.loadColorTexture(floorImageUrl);
+        const floorMaterial = new THREE.MeshStandardMaterial({
+          roughness: 0.9,
+          metalness: 0.03,
+          map: texture
+        });
+        const floorTile = new THREE.Mesh(floorGeometry, floorMaterial);
+        floorTile.position.set(world.x, -0.2, world.z);
+        this.scene.add(floorTile);
+      }
+    });
+  }
+
+  /**
+   * Spawns an obstacle mesh and registers its tile for collision checks.
+   */
+  private setObstacle(world: { x: number; z: number; }, obstacleId: number): void {
+
+
+    this.obstacleDataService.findById(obstacleId).then(obstacleData => {
+      obstacleData.floors.forEach(floorId => this.setFloor(world, floorId));
+      const obstacleImageUrl = `/sprites/obstacles/${obstacleData.sprite}`;
+      if (obstacleImageUrl) {
+        const texture = this.loadColorTexture(obstacleImageUrl);
+        const obstacleGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.9, 1.1, this.map.tileSize * 0.9);
+        const obstacleMaterial = new THREE.MeshStandardMaterial({
+          // roughness: 0.8,
+          // metalness: 0.05,
+          map: texture
+        });
+        const obstacle = new THREE.Mesh(obstacleGeometry, obstacleMaterial);
+        obstacle.position.set(world.x, 0.4, world.z);
+        this.scene.add(obstacle);
+      }
+    });
+  }
+
+  /**
+   * Spawns an npc mesh and registers its tile for interaction checks.
+   */
+  private setNPC(world: { x: number; z: number; }, npcId: number, x: number, y: number): void {
+    this.npcDataService.findById(npcId).then(npcData => {
+      this.npcTiles.push({ npcData, x, y });
+      npcData.floors.forEach(floorId => this.setFloor(world, floorId));
+      const npcImageUrl = `/sprites/npcs/${npcData.sprite}`;
+      if (npcImageUrl) {
+        const texture = this.loadColorTexture(npcImageUrl);
+        const npcGeometry = new THREE.BoxGeometry(this.map.tileSize * 1.2, this.map.tileSize * 1.3, 0);
+        const npcMaterial = new THREE.MeshStandardMaterial({
+          transparent: true,
+          roughness: 0.55,
+          map: texture
+        });
+        
+        const npc = new THREE.Mesh(npcGeometry, npcMaterial);
+        npc.position.set(world.x, 0.55, world.z);
+        this.scene.add(npc);
+      }
+    });
+  }
 
   /**
    * Builds floor and obstacle meshes from map data.
    */
   private buildMapMeshes(): void {
-    const floorGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.95, 0.2, this.map.tileSize * 0.95);
-    const floorMaterial = new THREE.MeshStandardMaterial({
-      color: '#264653',
-      roughness: 0.9,
-      metalness: 0.03,
-    });
-
-    const obstacleGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.9, 1.1, this.map.tileSize * 0.9);
-    const obstacleMaterial = new THREE.MeshStandardMaterial({
-      color: '#2a9d8f',
-      roughness: 0.8,
-      metalness: 0.05,
-    });
-
-    const enemyGeometry = new THREE.CapsuleGeometry(this.map.tileSize * 0.22, this.map.tileSize * 0.6, 4, 8);
-    const enemyMaterial = new THREE.MeshStandardMaterial({
-      color: '#e63946',
-      roughness: 0.55,
-      metalness: 0.08,
-    });
-
     for (let y = 0; y < this.map.height; y += 1) {
       for (let x = 0; x < this.map.width; x += 1) {
         const world = this.tileToWorld(x, y);
-
-        const floorTile = new THREE.Mesh(floorGeometry, floorMaterial);
-        floorTile.position.set(world.x, -0.2, world.z);
-        this.scene.add(floorTile);
-
         const tileValue = this.getTileValue(x, y);
+        const type = tileType(tileValue);
 
-        if (tileValue === TILE_OBSTACLE) {
-          const obstacle = new THREE.Mesh(obstacleGeometry, obstacleMaterial);
-          obstacle.position.set(world.x, 0.4, world.z);
-          this.scene.add(obstacle);
-        } else if (tileValue === TILE_ENEMY) {
-          const enemy = new THREE.Mesh(enemyGeometry, enemyMaterial);
-          enemy.position.set(world.x, 0.55, world.z);
-          this.scene.add(enemy);
+        if (type === TILE_OBSTACLE) {
+          this.setObstacle(world, tileValue >> 2);
+        } else if (type === TILE_NPC) {
+          this.setNPC(world, tileValue >> 2, x, y);
+        } else if (type === TILE_EMPTY) {
+          this.setFloor(world, tileValue >> 2);
         }
       }
     }
+  }
+
+  /**
+   * Checks interaction input and emits an event when the player interacts with a contacted npc.
+   */
+  private handleNPCInteraction(): void {
+    const interactionKeyDown = this.input.isDown(this.interactionKey);
+    const justPressed = interactionKeyDown && !this.wasInteractionKeyDown;
+
+    if (!justPressed) {
+      this.wasInteractionKeyDown = interactionKeyDown;
+      return;
+    }
+
+    const npc = this.findContactNPCTile(0.1);
+    if (!npc || !this.onNPCInteract) {
+      this.wasInteractionKeyDown = interactionKeyDown;
+      return;
+    }
+
+    const playerTile = this.worldToTile(this.player.position.x, this.player.position.z);
+    this.onNPCInteract({
+      npcData: npc.npcData,
+      npcTileX: npc.x,
+      npcTileY: npc.y,
+      playerTileX: playerTile.x,
+      playerTileY: playerTile.y,
+    });
+
+    this.wasInteractionKeyDown = interactionKeyDown;
+  }
+
+  /**
+   * Finds an npc tile currently touching (or nearly touching) the player hitbox.
+   */
+  private findContactNPCTile(maxGap: number): NPCTile | null {
+    const playerX = this.player.position.x;
+    const playerZ = this.player.position.z;
+    const halfNPC = this.map.tileSize * 0.5;
+
+    let closestNPC: NPCTile | null = null;
+    let closestGap = Number.POSITIVE_INFINITY;
+
+    for (const npc of this.npcTiles) {
+      const world = this.tileToWorld(npc.x, npc.y);
+      const gapX = Math.max(Math.abs(playerX - world.x) - (this.playerHitbox.halfX + halfNPC), 0);
+      const gapZ = Math.max(Math.abs(playerZ - world.z) - (this.playerHitbox.halfZ + halfNPC), 0);
+      const gap = Math.hypot(gapX, gapZ);
+
+      if (gap <= maxGap && gap < closestGap) {
+        closestGap = gap;
+        closestNPC = npc;
+      }
+    }
+
+    return closestNPC;
   }
 
   /**

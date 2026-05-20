@@ -1,0 +1,5 @@
+{
+    "id": "number",
+    "monsters": "number[]",
+    "conditionalRewards": "{itemsId: number[], experience: number} | undefined"
+}

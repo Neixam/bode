@@ -1,0 +1,13 @@
+{
+    "id": 1,
+    "name": "Leather Armor",
+    "description": "A basic set of leather armor that provides minimal protection. It is lightweight and allows for greater mobility, making it suitable for early-game adventurers.",
+    "sprite": "equipment/body/leather_armor.png",
+    "statistics": {
+        "health": 20,
+        "defense": 5
+    },
+    "requiredLevel": 1,
+    "type": "body",
+    "rarity": "common"
+}

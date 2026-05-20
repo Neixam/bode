@@ -1,0 +1,51 @@
+.dialog-interface {
+    position: absolute;
+    bottom: 1.5%;
+    left: 1.5%;
+    right: 1.5%;
+    width: auto;
+    padding: 20px;
+    background-color: rgba(0, 0, 0, 0.8);
+    border-radius: 8px;
+    color: white;
+    font-family: 'Arial', sans-serif;
+}
+
+.dialog-interface .character-name {
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.dialog-interface .dialog-text {
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.dialog-interface .dialog-text::after {
+    content: "|";
+    margin-left: 2px;
+    animation: blink 1s step-end infinite;
+    opacity: 0.8;
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+.dialog-interface .dialog-options {
+    margin-top: 20px;
+}
+
+.dialog-interface .dialog-option-button {
+    background-color: #444;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    margin-right: 10px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.dialog-interface .dialog-option-button:hover {
+    background-color: #666;
+}

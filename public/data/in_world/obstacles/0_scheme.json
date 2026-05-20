@@ -1,0 +1,8 @@
+{
+    "id": "number",
+    "name": "string",
+    "description": "string",
+    "sprite": "string",
+    "floors": "number[]",
+    "isBlocking": "boolean"
+}

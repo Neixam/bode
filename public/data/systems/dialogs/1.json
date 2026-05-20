@@ -1,0 +1,7 @@
+{
+    "id": 1,
+    "name": "Goblin",
+    "sprite": "goblin.png",
+    "texts": ["The goblin snarls at you, baring its sharp teeth. It seems to be guarding something."],
+    "options": []
+}
