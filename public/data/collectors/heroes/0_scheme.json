@@ -1,0 +1,31 @@
+{
+    "id": "number",
+    "name": "string",
+    "description": "string",
+    "inWorldSprite": {
+        "idle": "{direction: 'up' | 'down' | 'left' | 'right', frames: string[]}[]",
+        "walk": "{direction: 'up' | 'down' | 'left' | 'right', frames: string[]}[]"
+    },
+    "battleSprite": "string",
+    "initialStats": {
+        "health": "number",
+        "attack": "number",
+        "defense": "number",
+        "speed": "number"
+    },
+    "growthRates": {
+        "health": "number",
+        "attack": "number",
+        "defense": "number",
+        "speed": "number"
+    },
+    "skillTree": "number",
+    "initialEquipment": {
+        "head": "number | undefined",
+        "body": "number | undefined",
+        "legs": "number | undefined",
+        "feet": "number | undefined",
+        "hands": "number | undefined",
+        "weapon": "number | undefined"
+    }
+}

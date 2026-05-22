@@ -1,8 +1,7 @@
 import { Battle } from '../core/data/systems/Battle';
 import { Dialog } from '../core/data/systems/Dialog';
 import type { NPCInteractionEvent } from '../core/IsoEngine';
-import { DialogService } from '../core/service/data_service/systems/DialogService';
-import { BattleService } from '../core/service/data_service/systems/BattleService';
+import { SYSTEMS_SERVICES } from '../core/service/InstanceDataService';
 
 export type InteractionKind = 'dialog' | 'battle';
 export type InteractionContent = Dialog | Battle;
@@ -29,8 +28,6 @@ export class InteractionSystem {
   private readonly onDialog?: (interaction: ResolvedInteraction, event: NPCInteractionEvent) => void;
   private readonly onBattle?: (interaction: ResolvedInteraction, event: NPCInteractionEvent) => void;
   private readonly onInteraction?: (interaction: ResolvedInteraction, event: NPCInteractionEvent) => void;
-  private readonly dialogService: DialogService = new DialogService();
-  private readonly battleService: BattleService = new BattleService();
 
   constructor(options: InteractionSystemOptions = {}) {
     this.resolveInteraction = options.resolveInteraction ?? this.defaultResolveInteraction.bind(this);
@@ -47,9 +44,7 @@ export class InteractionSystem {
 
     interactions.forEach(interaction => {
       this.onInteraction?.(interaction, event);
-    });
-
-    interactions.forEach(interaction => {
+      
       if (interaction.kind === 'dialog') {
         this.onDialog?.(interaction, event);
       } else if (interaction.kind === 'battle') {
@@ -62,7 +57,7 @@ export class InteractionSystem {
   private async defaultResolveInteraction(event: NPCInteractionEvent): Promise<ResolvedInteraction[]> {
     const listOfInteractions: ResolvedInteraction[] = [];
     if (event.npcData.dialogId) {
-      const dialog = await this.dialogService
+      const dialog = await SYSTEMS_SERVICES.dialogService
         .findById(event.npcData.dialogId);
 
         dialog && listOfInteractions.push({
@@ -73,7 +68,7 @@ export class InteractionSystem {
         });
     }
     if (event.npcData.battleId) {
-      const battle = await this.battleService
+      const battle = await SYSTEMS_SERVICES.battleService
         .findById(event.npcData.battleId);
 
         battle && listOfInteractions.push({

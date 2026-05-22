@@ -1,0 +1,21 @@
+{
+    "id": "number",
+    "name": "string",
+    "heroes": "{heroId: number, level: number, experience: number, equipment: {head: number | undefined, body: number | undefined, legs: number | undefined, weapon: number | undefined}}[]",
+    "currentHeroIndex": "number",
+    "inventory": {
+        "items": "{itemId: number, quantity: number, itemType: string}[]",
+        "cash": "number"
+    },
+    "progress": {
+        "completedBattles": "number"
+    },
+    "currentMap": "string",
+    "position": {
+        "x": "number",
+        "y": "number"
+    },
+    "resolvedInteractions": "{interactionId: number, interactionType: string}[]",
+    "timestamp": "number",
+    "playTime": "number"
+}

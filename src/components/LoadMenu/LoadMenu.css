@@ -1,0 +1,54 @@
+.load-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    background-color: #f0f0f0;
+}
+
+.load-menu h1 {
+    font-size: 32px;
+    margin-bottom: 20px;
+    color: #333;
+}
+
+.load-menu .saves {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 300px;
+}
+
+.load-menu .save-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    margin-bottom: 10px;
+    background-color: #fff;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.load-menu .save-container .selected {
+    background-color: #1ca7a0;
+}
+
+.load-menu .save-container:hover {
+    background-color: #e0e0e0;
+}
+
+.load-menu .save-name {
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.load-menu .save-timestamp,
+.load-menu .save-playtime {
+    font-size: 14px;
+    color: #666;
+}

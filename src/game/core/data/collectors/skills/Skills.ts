@@ -1,3 +1,4 @@
+import Range from "../../../types/Range";
 
 export type Element = "neutral" | "fire" | "ice" 
     | "electric" | "poison" | "psychic" | "ground"
@@ -11,7 +12,7 @@ export interface Skill {
     sprite: string;
     element: Element;
     type: SkillType;
-    damageRange: { min: number; max: number };
+    damageRange: Range;
     criticalChance: number;
     criticalMultiplier: number;
 }

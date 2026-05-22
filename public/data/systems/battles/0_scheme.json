@@ -1,5 +1,7 @@
 {
     "id": "number",
-    "monsters": "number[]",
+    "monsters": "{monsterId: number, levelRange: {min: number, max: number}}[]",
+    "background": "string",
+    "battleMusic": "string",
     "conditionalRewards": "{itemsId: number[], experience: number} | undefined"
 }

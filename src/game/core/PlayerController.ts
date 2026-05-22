@@ -3,6 +3,7 @@ import type { RectTileCollider } from './Collision';
 import { Input } from './Input';
 import type { IPathController } from './Controller';
 import type { GridPoint } from './Pathfinding';
+import { Direction } from './types/Direction';
 
 interface PlayerControllerOptions {
   player: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;
@@ -25,6 +26,8 @@ export class PlayerController implements IPathController {
   private readonly tileToWorld: (x: number, y: number) => { x: number; z: number };
 
   private path: GridPoint[] = [];
+  private currentDirection: Direction = "down";
+  private isMoving = false;
 
   constructor(options: PlayerControllerOptions) {
     this.player = options.player;
@@ -33,6 +36,14 @@ export class PlayerController implements IPathController {
     this.speed = options.speed;
     this.keyboardMoveEnabled = options.keyboardMoveEnabled;
     this.tileToWorld = options.tileToWorld;
+  }
+  
+  getIsMoving(): boolean {
+    return this.isMoving;
+  }
+
+  getDirection(): Direction {
+    return this.currentDirection;
   }
 
   /**
@@ -60,20 +71,25 @@ export class PlayerController implements IPathController {
    * Updates player position from keyboard movement or path following.
    */
   update(delta: number): void {
+    this.isMoving = false;
     const moveAxis = new THREE.Vector2();
 
     if (this.keyboardMoveEnabled) {
       if (this.input.isDown('w') || this.input.isDown('arrowup')) {
         moveAxis.y += 1;
+        this.currentDirection = "up";
       }
       if (this.input.isDown('s') || this.input.isDown('arrowdown')) {
         moveAxis.y -= 1;
+        this.currentDirection = "down";
       }
       if (this.input.isDown('a') || this.input.isDown('arrowleft')) {
         moveAxis.x -= 1;
+        this.currentDirection = "left";
       }
       if (this.input.isDown('d') || this.input.isDown('arrowright')) {
         moveAxis.x += 1;
+        this.currentDirection = "right";
       }
     }
 
@@ -89,6 +105,7 @@ export class PlayerController implements IPathController {
 
       this.player.position.x = moved.x;
       this.player.position.z = moved.z;
+      this.isMoving = true;
       return;
     }
 

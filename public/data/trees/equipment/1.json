@@ -4,14 +4,18 @@
     "equipment": [
         {
             "unlockLevel": 1,
-            "body": 1
+            "equipmentIds": {
+                "body": 1
+            }
         },
         {
             "unlockLevel": 5,
-            "body": 1,
-            "legs": 1,
-            "feet": 1,
-            "weapon": 1
+            "equipmentIds": {
+                "body": 1,
+                "legs": 1,
+                "feet": 1,
+                "weapon": 1
+            }
         }
     ]
 }

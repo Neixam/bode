@@ -11,10 +11,11 @@ import {
 } from './Collision';
 import type { IPathController } from './Controller';
 import { PlayerController } from './PlayerController';
-import { NPCService } from './service/data_service/in_world/NPCService';
-import { ObstacleService } from './service/data_service/in_world/ObstacleService';
 import { NPC } from './data/in_world/NPC';
-import { FloorService } from './service/data_service/in_world/FloorService';
+import { IN_WORLD_SERVICES } from './service/InstanceDataService';
+import CONFIGURATION from './../Config';
+import { InstanciedSave } from './types/InstanciedSave';
+import { InstanciedHero } from './types/InstanciedHero';
 
 const DEFAULT_PLAYER_COLLISION_MASK: CollisionMask = {
   obstacles: true,
@@ -27,7 +28,6 @@ const DEFAULT_PLAYER_HITBOX: RectHitbox = {
 };
 
 const DEFAULT_PLAYER_SPEED = 8;
-const DEFAULT_NPC_INTERACT_KEY = 'e';
 
 interface NPCTile {
   npcData: NPC;
@@ -72,6 +72,7 @@ export interface IsoEngineOptions {
     keyboardMove?: boolean;
     clickToMove?: boolean;
   };
+  currentSave?: InstanciedSave;
 }
 
 /**
@@ -101,15 +102,14 @@ export class IsoEngine {
   private readonly interactionKey: string;
   private readonly playerHitbox: RectHitbox;
   private readonly npcTiles: NPCTile[] = [];
-  private readonly npcDataService = new NPCService();
-  private readonly obstacleDataService = new ObstacleService();
-  private readonly floorDataService = new FloorService();
   private readonly loader = new THREE.TextureLoader();
-
+  
+  private currentSave?: InstanciedSave;
   private wasInteractionKeyDown = false;
   private fpsFrameCount = 0;
   private fpsTimeAccumulator = 0;
   private fps = 0;
+  private loadingProgress = 0;
 
   /**
    * Creates and initializes an engine instance from options.
@@ -117,8 +117,8 @@ export class IsoEngine {
    * @param options Engine mount point, map URL, and optional debug callback.
    */
   static async create(options: IsoEngineOptions): Promise<IsoEngine> {
-    const map = await loadTileMap(options.mapUrl ?? '/maps/main-map.json');
-    return new IsoEngine(options, map);
+      const map = await loadTileMap(options.currentSave?.CurrentMapPath ?? '/maps/main-map.json');
+      return new IsoEngine(options, map);
   }
 
   /**
@@ -129,11 +129,12 @@ export class IsoEngine {
     this.onDebug = options.onDebug;
     this.onNPCInteract = options.onNPCInteract;
     this.map = map;
+    this.currentSave = options.currentSave;
 
     this.playerSpeed = options.movement?.speed ?? DEFAULT_PLAYER_SPEED;
     this.keyboardMoveEnabled = options.controls?.keyboardMove ?? true;
     this.clickToMoveEnabled = options.controls?.clickToMove ?? true;
-    this.interactionKey = DEFAULT_NPC_INTERACT_KEY;
+    this.interactionKey = CONFIGURATION.control.interaction;
 
     const playerHitbox: RectHitbox = {
       halfX: options.movement?.hitbox?.halfX ?? DEFAULT_PLAYER_HITBOX.halfX,
@@ -154,9 +155,9 @@ export class IsoEngine {
       hitbox: playerHitbox,
       mask: playerCollisionMask,
     }, {
-      obstacles: this.obstacleDataService,
-      npcs: this.npcDataService,
-      floors: this.floorDataService,
+      obstacles: IN_WORLD_SERVICES.obstacleService,
+      npcs: IN_WORLD_SERVICES.npcService,
+      floors: IN_WORLD_SERVICES.floorService,
     });
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -180,15 +181,19 @@ export class IsoEngine {
 
     this.buildMapMeshes();
 
+    const currentHero = this.currentSave?.CurrentHero;
+
+    this.loadAllSpritesForHero(currentHero);
+
     const playerMaterial = new THREE.MeshStandardMaterial({
-      color: '#f4a261',
-      roughness: 0.45,
-      metalness: 0.12,
+      transparent: true,
+      lightMapIntensity: 0.8,
+      map: this.loadColorTexture(currentHero?.frame("idle", "down", 1) ?? '/sprites/heroes/default-idle-down-0.png'),
     });
 
-    this.player = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), playerMaterial);
-    const start = this.tileToWorld(1, 1);
-    this.player.position.set(start.x, 0.6, start.z);
+    this.player = new THREE.Mesh(new THREE.BoxGeometry(this.map.tileSize * 1.2, this.map.tileSize * 1.8, 0), playerMaterial);
+    const start = this.tileToWorld(this.currentSave?.position.x ?? 1, this.currentSave?.position.y ?? 1);
+    this.player.position.set(start.x, this.map.tileSize * 0.8, start.z);
     this.scene.add(this.player);
 
     this.playerController = new PlayerController({
@@ -205,11 +210,27 @@ export class IsoEngine {
     window.addEventListener('resize', this.handleResize);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
 
-    this.loop.start((delta, elapsed) => {
+    this.loop.start(async (delta, elapsed) => {
       this.update(delta, elapsed);
       this.renderer.render(this.scene, this.camera);
       this.publishDebug(delta);
     });
+  }
+
+  loadAllSpritesForHero(currentHero: InstanciedHero | undefined) {
+    if (currentHero) {
+      const directions = ["up", "down", "left", "right"] as const;
+      const statuses = ["idle", "walk"] as const;
+      for (const status of statuses) {
+        for (const direction of directions) {
+          const framesCount = currentHero.framesLength(status, direction);
+          for (let frameIndex = 0; frameIndex < framesCount; frameIndex++) {
+            const framePath = currentHero.frame(status, direction, frameIndex);
+            this.loadColorTexture(framePath);
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -235,11 +256,17 @@ export class IsoEngine {
    * @param elapsed Total running time in seconds.
    */
   private update(delta: number, elapsed: number): void {
-    this.playerController.update(delta);
-    this.handleNPCInteraction();
+    if (CONFIGURATION.general.freezeEngine) { return; }
+    if (!CONFIGURATION.general.lockControls) {
+      this.playerController.update(delta);
+      this.handleNPCInteraction();
+    }
 
-    this.player.rotation.y += delta;
-    this.player.position.y = 0.6 + Math.sin(elapsed * 3) * 0.07;
+    this.player.material.map = this.loadColorTexture(this.currentSave?.CurrentHero?.frame(
+      this.playerController.getIsMoving() ? "walk" : "idle",
+      this.playerController.getDirection(),
+      Math.floor(elapsed * 10)
+    ) ?? '/sprites/heroes/default-idle-down-0.png');
 
     this.updateCameraFollow(delta);
   }
@@ -271,8 +298,9 @@ export class IsoEngine {
     if (this.cache.has(path)) {
       return this.cache.get(path)!;
     }
-    const texture = this.loader.load(path);
+    const texture = this.loader.load(path, (event) => {}, (err) => {});
     // texture.colorSpace = THREE.SRGBColorSpace;
+    texture.normalized = true;
     this.cache.set(path, texture);
     return texture;
   }
@@ -281,8 +309,8 @@ export class IsoEngine {
    * Updates renderer size and camera aspect ratio to fit the mount element.
    */
   private setFloor(world: { x: number; z: number; }, floorId: number): void {
-    this.floorDataService.findById(floorId).then(floorData => {
-      const floorGeometry = new THREE.BoxGeometry(this.map.tileSize, 0.2, this.map.tileSize);
+    IN_WORLD_SERVICES.floorService.findById(floorId).then(floorData => {
+      const floorGeometry = new THREE.BoxGeometry(this.map.tileSize, 0.2 * this.map.tileSize, this.map.tileSize);
       const floorImageUrl = `/sprites/floors/${floorData.sprite}`;
       if (floorImageUrl) {
         const texture = this.loadColorTexture(floorImageUrl);
@@ -292,7 +320,7 @@ export class IsoEngine {
           map: texture
         });
         const floorTile = new THREE.Mesh(floorGeometry, floorMaterial);
-        floorTile.position.set(world.x, -0.2, world.z);
+        floorTile.position.set(world.x, -0.2 * this.map.tileSize, world.z);
         this.scene.add(floorTile);
       }
     });
@@ -302,21 +330,19 @@ export class IsoEngine {
    * Spawns an obstacle mesh and registers its tile for collision checks.
    */
   private setObstacle(world: { x: number; z: number; }, obstacleId: number): void {
-
-
-    this.obstacleDataService.findById(obstacleId).then(obstacleData => {
+    IN_WORLD_SERVICES.obstacleService.findById(obstacleId).then(obstacleData => {
       obstacleData.floors.forEach(floorId => this.setFloor(world, floorId));
       const obstacleImageUrl = `/sprites/obstacles/${obstacleData.sprite}`;
       if (obstacleImageUrl) {
         const texture = this.loadColorTexture(obstacleImageUrl);
-        const obstacleGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.9, 1.1, this.map.tileSize * 0.9);
+        const obstacleGeometry = new THREE.BoxGeometry(this.map.tileSize * 0.9, 1.1 * this.map.tileSize, this.map.tileSize * 0.9);
         const obstacleMaterial = new THREE.MeshStandardMaterial({
           // roughness: 0.8,
           // metalness: 0.05,
           map: texture
         });
         const obstacle = new THREE.Mesh(obstacleGeometry, obstacleMaterial);
-        obstacle.position.set(world.x, 0.4, world.z);
+        obstacle.position.set(world.x, 0.4 * this.map.tileSize, world.z);
         this.scene.add(obstacle);
       }
     });
@@ -326,7 +352,7 @@ export class IsoEngine {
    * Spawns an npc mesh and registers its tile for interaction checks.
    */
   private setNPC(world: { x: number; z: number; }, npcId: number, x: number, y: number): void {
-    this.npcDataService.findById(npcId).then(npcData => {
+    IN_WORLD_SERVICES.npcService.findById(npcId).then(npcData => {
       this.npcTiles.push({ npcData, x, y });
       npcData.floors.forEach(floorId => this.setFloor(world, floorId));
       const npcImageUrl = `/sprites/npcs/${npcData.sprite}`;
@@ -340,7 +366,7 @@ export class IsoEngine {
         });
         
         const npc = new THREE.Mesh(npcGeometry, npcMaterial);
-        npc.position.set(world.x, 0.55, world.z);
+        npc.position.set(world.x, 0.55 * this.map.tileSize, world.z);
         this.scene.add(npc);
       }
     });

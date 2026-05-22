@@ -1,4 +1,21 @@
 {
     "id": 1,
-    "monsters": [1, 1]
+    "monsters": [
+        {
+            "monsterId": 1,
+            "levelRange": {
+                "min": 1,
+                "max": 10
+            }
+        },
+        {
+            "monsterId": 1,
+            "levelRange": {
+                "min": 1,
+                "max": 10
+            }
+        }
+    ],
+    "background": "forrest.jpg",
+    "battleMusic": "battle_theme.mp3"
 }

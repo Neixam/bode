@@ -1,0 +1,60 @@
+{
+    "id": 1,
+    "name": "Owen",
+    "description": "Un jeune aventurier en quête de gloire et de fortune. Il est courageux, curieux et toujours prêt à aider les autres.",
+    "inWorldSprite": {
+        "idle": [
+            {
+                "direction": "down",
+                "frames": ["1.png", "1.png", "1.png", "1.png", "2.png", "3.png", "4.png", "1.png"]
+            },
+            {
+                "direction": "up",
+                "frames": ["1.png", "1.png", "1.png", "1.png", "2.png", "3.png", "4.png", "1.png"]
+            },
+            {
+                "direction": "left",
+                "frames": ["1.png", "1.png", "1.png", "1.png", "2.png", "3.png", "4.png", "1.png"]
+            },
+            {
+                "direction": "right",
+                "frames": ["1.png", "1.png", "1.png", "1.png", "2.png", "3.png", "4.png", "1.png"]
+            }
+        ],
+        "walk": [
+            {
+                "direction": "down",
+                "frames": ["1.png", "2.png", "3.png", "4.png"]
+            },
+            {
+                "direction": "up",
+                "frames": ["1.png", "2.png", "3.png", "4.png"]
+            },
+            {
+                "direction": "left",
+                "frames": ["1.png", "2.png", "3.png", "4.png"]
+            },
+            {
+                "direction": "right",
+                "frames": ["1.png", "2.png", "3.png", "4.png"]
+            }
+        ]
+    },
+    "battleSprite": "owen.png",
+    "initialStatistics": {
+        "health": 100,
+        "attack": 10,
+        "defense": 5,
+        "speed": 7
+    },
+    "growthRates": {
+        "health": 10,
+        "attack": 2,
+        "defense": 1,
+        "speed": 1
+    },
+    "skillsTree": 1,
+    "initialEquipment": {
+        "body": 1
+    }
+}
