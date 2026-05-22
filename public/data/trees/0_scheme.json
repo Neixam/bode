@@ -1,0 +1,5 @@
+{
+    "id": "number",
+    "name": "string",
+    "type": "skills | equipment | loots"
+}

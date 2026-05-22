@@ -58,7 +58,7 @@ export class InteractionSystem {
     const listOfInteractions: ResolvedInteraction[] = [];
     if (event.npcData.dialogId) {
       const dialog = await SYSTEMS_SERVICES.dialogService
-        .findById(event.npcData.dialogId);
+        .findById(event.npcData.dialogId, {});
 
         dialog && listOfInteractions.push({
           kind: 'dialog',
@@ -69,7 +69,7 @@ export class InteractionSystem {
     }
     if (event.npcData.battleId) {
       const battle = await SYSTEMS_SERVICES.battleService
-        .findById(event.npcData.battleId);
+        .findById(event.npcData.battleId, {});
 
         battle && listOfInteractions.push({
           kind: 'battle',

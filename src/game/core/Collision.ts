@@ -45,7 +45,7 @@ export function createRectTileCollider(
       case TILE_OBSTACLE:
         return services.obstacles.isBlocking(tileValue >> 2);
       case TILE_NPC:
-        return services.npcs.findByIdCache(tileValue >> 2) !== undefined;
+        return services.npcs.findByIdCache(tileValue >> 2, {}) !== undefined;
       case TILE_EMPTY:
         return services.floors.isWalkable(tileValue >> 2) === false;
     }

@@ -9,28 +9,29 @@ import { BattleService } from "./data_service/systems/BattleService";
 import { DialogService } from "./data_service/systems/DialogService";
 import { HeroService } from "./data_service/collectors/HeroService";
 import { SaveService } from "./data_service/systems/SaveService";
+import { COLLECTORS_REPOSITORIES, DATA_REPOSITORIES, IN_WORLD_REPOSITORIES, SYSTEMS_REPOSITORIES } from "../repositories/InstanceDataRepositories";
 
 const COLLECTORS_SERVICES = {
-    monsterService: new MonsterService(),
-    itemService: new ItemService(),
-    skillService: new SkillService(),
-    heroService: new HeroService()
+    monsterService: new MonsterService(COLLECTORS_REPOSITORIES.monsterRepository),
+    itemService: new ItemService(COLLECTORS_REPOSITORIES.itemRepository),
+    skillService: new SkillService(COLLECTORS_REPOSITORIES.skillRepository),
+    heroService: new HeroService(COLLECTORS_REPOSITORIES.heroRepository)
 };
 
 const IN_WORLD_SERVICES = {
-    floorService: new FloorService(),
-    npcService: new NPCService(),
-    obstacleService: new ObstacleService()
+    floorService: new FloorService(IN_WORLD_REPOSITORIES.floorRepository),
+    npcService: new NPCService(IN_WORLD_REPOSITORIES.npcRepository),
+    obstacleService: new ObstacleService(IN_WORLD_REPOSITORIES.obstacleRepository)
 };
 
 const SYSTEMS_SERVICES = {
-    battleService: new BattleService(),
-    dialogService: new DialogService(),
-    saveService: new SaveService()
+    battleService: new BattleService(SYSTEMS_REPOSITORIES.battleRepository),
+    dialogService: new DialogService(SYSTEMS_REPOSITORIES.dialogRepository),
+    saveService: new SaveService(SYSTEMS_REPOSITORIES.saveRepository)
 };
 
 const DATA_SERVICES = {
-    treeService: new TreeService()
+    treeService: new TreeService(DATA_REPOSITORIES.treeRepository)
 };
 
 Object.freeze(COLLECTORS_SERVICES);

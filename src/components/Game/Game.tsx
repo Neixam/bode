@@ -7,12 +7,12 @@ import { InteractionSystem, ResolvedInteraction } from "../../game/systems/Inter
 import { BattleInterface } from "../BattleInterface";
 import { DialogInterface } from "../DialogInterface";
 import './Game.css';
-import { InstanciedSave } from "../../game/core/types/InstanciedSave";
 import { GameState } from "../../game/core/GameState";
 import { random } from "../../game/core/types/Range";
+import { Save } from "../../game/core/data/systems/Save";
 
 export interface GameProps {
-    currentSave?: InstanciedSave;
+    currentSave?: Save;
     onNewState: (newState: GameState) => void;
     getState: () => GameState;
 }
@@ -123,7 +123,7 @@ export default function Game({ currentSave, onNewState, getState }: GameProps) {
 
     const handleBattle = (battle: Battle) => {
         return (
-            <BattleInterface {...battle} />
+            <BattleInterface battle={battle} />
         );
     }
 

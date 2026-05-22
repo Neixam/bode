@@ -14,8 +14,8 @@ import { PlayerController } from './PlayerController';
 import { NPC } from './data/in_world/NPC';
 import { IN_WORLD_SERVICES } from './service/InstanceDataService';
 import CONFIGURATION from './../Config';
-import { InstanciedSave } from './types/InstanciedSave';
-import { InstanciedHero } from './types/InstanciedHero';
+import { Save } from './data/systems/Save';
+import { Hero } from './data/collectors/Hero';
 
 const DEFAULT_PLAYER_COLLISION_MASK: CollisionMask = {
   obstacles: true,
@@ -72,7 +72,7 @@ export interface IsoEngineOptions {
     keyboardMove?: boolean;
     clickToMove?: boolean;
   };
-  currentSave?: InstanciedSave;
+  currentSave?: Save;
 }
 
 /**
@@ -104,7 +104,7 @@ export class IsoEngine {
   private readonly npcTiles: NPCTile[] = [];
   private readonly loader = new THREE.TextureLoader();
   
-  private currentSave?: InstanciedSave;
+  private currentSave?: Save;
   private wasInteractionKeyDown = false;
   private fpsFrameCount = 0;
   private fpsTimeAccumulator = 0;
@@ -217,7 +217,7 @@ export class IsoEngine {
     });
   }
 
-  loadAllSpritesForHero(currentHero: InstanciedHero | undefined) {
+  loadAllSpritesForHero(currentHero: Hero | undefined) {
     if (currentHero) {
       const directions = ["up", "down", "left", "right"] as const;
       const statuses = ["idle", "walk"] as const;
@@ -309,7 +309,7 @@ export class IsoEngine {
    * Updates renderer size and camera aspect ratio to fit the mount element.
    */
   private setFloor(world: { x: number; z: number; }, floorId: number): void {
-    IN_WORLD_SERVICES.floorService.findById(floorId).then(floorData => {
+    IN_WORLD_SERVICES.floorService.findById(floorId, {}).then(floorData => {
       const floorGeometry = new THREE.BoxGeometry(this.map.tileSize, 0.2 * this.map.tileSize, this.map.tileSize);
       const floorImageUrl = `/sprites/floors/${floorData.sprite}`;
       if (floorImageUrl) {
@@ -330,7 +330,7 @@ export class IsoEngine {
    * Spawns an obstacle mesh and registers its tile for collision checks.
    */
   private setObstacle(world: { x: number; z: number; }, obstacleId: number): void {
-    IN_WORLD_SERVICES.obstacleService.findById(obstacleId).then(obstacleData => {
+    IN_WORLD_SERVICES.obstacleService.findById(obstacleId, {}).then(obstacleData => {
       obstacleData.floors.forEach(floorId => this.setFloor(world, floorId));
       const obstacleImageUrl = `/sprites/obstacles/${obstacleData.sprite}`;
       if (obstacleImageUrl) {
@@ -352,7 +352,7 @@ export class IsoEngine {
    * Spawns an npc mesh and registers its tile for interaction checks.
    */
   private setNPC(world: { x: number; z: number; }, npcId: number, x: number, y: number): void {
-    IN_WORLD_SERVICES.npcService.findById(npcId).then(npcData => {
+    IN_WORLD_SERVICES.npcService.findById(npcId, {}).then(npcData => {
       this.npcTiles.push({ npcData, x, y });
       npcData.floors.forEach(floorId => this.setFloor(world, floorId));
       const npcImageUrl = `/sprites/npcs/${npcData.sprite}`;

@@ -8,6 +8,6 @@
         "defense": 2
     },
     "requiredLevel": 1,
-    "type": "feet",
+    "type": "equipment/feet",
     "rarity": "common"
 }

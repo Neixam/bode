@@ -1,36 +1,41 @@
 import { useEffect, useState } from "react";
-import { COLLECTORS_SERVICES, DATA_SERVICES, SYSTEMS_SERVICES } from "../../game/core/service/InstanceDataService";
-import { InstanciedSave } from "../../game/core/types/InstanciedSave";
+import { SYSTEMS_SERVICES } from "../../game/core/service/InstanceDataService";
 import './LoadMenu.css';
+import { Save } from "../../game/core/data/systems/Save";
 
 export interface LoadMenuProps {
-    onLoad: (save: InstanciedSave) => void;
+    onLoad: (save: Save) => void;
 }
 
 export default function LoadMenu({ onLoad }: LoadMenuProps) {
-    const [currentSave, setCurrentSave] = useState<InstanciedSave | undefined>(undefined);
-    const [loadedSaves, setLoadedSaves] = useState<InstanciedSave[]>([]);
+    const [currentSave, setCurrentSave] = useState<Save | undefined>(undefined);
+    const [loadedSaves, setLoadedSaves] = useState<Save[]>([]);
 
     useEffect(() => {
+        let isMounted = true;
         const loadSaves = async () => {
             const loadedSaves = await Promise.all([1, 2, 3].map(async saveId => 
-                await SYSTEMS_SERVICES.saveService.findById(saveId)
-                    .then(save => InstanciedSave.create(save, DATA_SERVICES.treeService, COLLECTORS_SERVICES.skillService, COLLECTORS_SERVICES.itemService, COLLECTORS_SERVICES.heroService))
+                await SYSTEMS_SERVICES.saveService.findById(saveId, {})
                     .catch(error => {
                         console.error(`Error fetching save with ID ${saveId}:`, error);
                         return undefined;
                 })
             ));
 
-            setCurrentSave(loadedSaves[0]);
-            setLoadedSaves(loadedSaves.filter((save): save is InstanciedSave => save !== undefined));
+            if (isMounted) {
+                setCurrentSave(loadedSaves[0]);
+                setLoadedSaves(loadedSaves.filter((save): save is Save => save !== undefined));
+            }
         };
 
         loadSaves();
 
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
-    const handleSaveClick = (save: InstanciedSave) => {
+    const handleSaveClick = (save: Save) => {
         onLoad(save);
     }
 

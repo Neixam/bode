@@ -1,6 +1,7 @@
 {
     "id": 1,
     "name": "Goblin Loot Tree",
+    "type": "loots",
     "loots": [
         {
             "unlockLevel": 1,

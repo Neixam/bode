@@ -8,6 +8,6 @@
         "defense": 5
     },
     "requiredLevel": 1,
-    "type": "body",
+    "type": "equipment/body",
     "rarity": "common"
 }

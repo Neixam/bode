@@ -8,6 +8,6 @@
         "defense": 5
     },
     "requiredLevel": 1,
-    "type": "legs",
+    "type": "equipment/legs",
     "rarity": "common"
 }

@@ -1,6 +1,7 @@
 {
     "id": 1,
     "name": "Goblin Skill Tree",
+    "type": "skills",
     "skills": [
         {
             "unlockLevel": 1,
