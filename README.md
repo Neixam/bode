@@ -45,28 +45,28 @@ Open [http://localhost:3000](http://localhost:3000) to play the game in developm
 ### High-Level Overview
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        React App                            │
-│  ┌─────────┐  ┌───────────────┐  ┌───────────────────────┐ │
-│  │LoadMenu │  │   Game.tsx    │  │  BattleInterface /    │ │
-│  │         │──▶│  (mounts engine) │  │  DialogInterface     │ │
-│  └─────────┘  └───────┬───────┘  └───────────────────────┘ │
-│                        │                                     │
-│  ┌─────────────────────▼───────────────────────────────────┐ │
-│  │                   IsoEngine                             │ │
-│  │  ┌──────────┐ ┌──────────┐ ┌────────────┐ ┌─────────┐ │ │
-│  │  │ GameLoop │ │  Input   │ │ Collision  │ │Pathfind │ │ │
-│  │  └──────────┘ └──────────┘ └────────────┘ └─────────┘ │ │
-│  │  ┌──────────────┐ ┌────────────────────────────────┐   │ │
-│  │  │PlayerControll.│ │   Three.js Scene (renderer)   │   │ │
-│  │  └──────────────┘ └────────────────────────────────┘   │ │
-│  └─────────────────────────────────────────────────────────┘ │
-│                        │                                     │
-│  ┌─────────────────────▼───────────────────────────────────┐ │
-│  │              InteractionSystem                           │ │
-│  │   Resolves NPC contact → Dialog / Battle / Store        │ │
-│  └─────────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                        React App                                │
+│  ┌─────────┐    ┌────────────────┐    ┌───────────────────────┐ │
+│  │LoadMenu │    │   Game.tsx     │    │  BattleInterface /    │ │
+│  │         │───>│  mounts engine │    │  DialogInterface      │ │
+│  └─────────┘    └───────┬────────┘    └───────────────────────┘ │
+│                         │                                       │
+│  ┌──────────────────────▼──────────────────────────────────┐    │
+│  │                   IsoEngine                             │    │
+│  │  ┌──────────┐ ┌──────────┐ ┌────────────┐ ┌─────────┐   │    │
+│  │  │ GameLoop │ │  Input   │ │ Collision  │ │Pathfind │   │    │
+│  │  └──────────┘ └──────────┘ └────────────┘ └─────────┘   │    │
+│  │  ┌───────────────┐ ┌────────────────────────────────┐   │    │
+│  │  │PlayerControll.│ │   Three.js Scene (renderer)    │   │    │
+│  │  └───────────────┘ └────────────────────────────────┘   │    │
+│  └─────────────────────────────────────────────────────────┘    │
+│                        │                                        │
+│  ┌─────────────────────▼───────────────────────────────────┐    │
+│  │              InteractionSystem                          │    │
+│  │   Resolves NPC contact → Dialog / Battle / Store        │    │
+│  └─────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Game Loop
@@ -138,27 +138,27 @@ Resolves NPC's dialogId / battleId / storeId
 All game data lives in `public/data/` as JSON files and is fetched at runtime through a layered architecture:
 
 ```
-┌────────────────────────────────────┐
-│         JSON Files (public/data/)   │
-│  collectors/ in_world/ systems/ trees/ │
-└──────────────────┬─────────────────┘
+┌───────────────────────────────────────┐
+│       JSON Files (public/data/)       │
+│ collectors/ in_world/ systems/ trees/ │
+└──────────────────┬────────────────────┘
                    │ fetch()
                    ▼
-┌──────────────────────────────────────┐
-│       DataRepository<T>              │
-│  • Fetches JSON by ID from URL path  │
-│  • Caches raw data by path + ID      │
-│  • Returns raw JSON-typed objects     │
-└──────────────────┬───────────────────┘
+┌───────────────────────────────────────┐
+│        DataRepository<T>              │
+│   • Fetches JSON by ID from URL path  │
+│   • Caches raw data by path + ID      │
+│   • Returns raw JSON-typed objects    │
+└──────────────────┬────────────────────┘
                    │
                    ▼
-┌──────────────────────────────────────┐
-│       DataService<T>                 │
-│  • Calls repository.findById()       │
-│  • Instantiates domain objects       │
-│  • Caches instantiated results       │
-│  • Handles props-based invalidation  │
-└──────────────────┬───────────────────┘
+┌───────────────────────────────────────┐
+│         DataService<T>                │
+│   • Calls repository.findById()       │
+│   • Instantiates domain objects       │
+│   • Caches instantiated results       │
+│   • Handles props-based invalidation  │
+└──────────────────┬────────────────────┘
                    │
                    ▼
 ┌──────────────────────────────────────┐
